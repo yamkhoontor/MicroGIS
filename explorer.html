@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<!--
+  Copyright (c) 2026 Yam Khoon Tor. All rights reserved.
+  Companion app to "Micro-GIS: Map, Find and Manage Assets in a Small Business". Not to be copied for others,
+  redistributed, sold or published, in original or modified form, without
+  the written permission of the author. See COPYRIGHT.txt.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Micro-GIS Explorer: Micro-GIS: Map, Find and Manage Assets in a Small Business</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,500;8..60,650&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#F2F4EF; --sheet:#FFFFFF; --ink:#1E2B3A; --pencil:#5E6B66; --grid:#D9DFD5;
+  --staff:#B3261E; --ok:#2F6B4F; --accent-soft:#E7ECE4; --focus:#2B5C8A;
+  --room:#ECEEEA; --wall:#4F5A55; --unit:#3E6FA3; --unit-text:#FFFFFF; --cell:#B4CDE6; --item:#E8A33D; --mapgrid:#EDF0EA; --label:#3A4540;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#131A1F; --sheet:#1B242B; --ink:#E6ECE8; --pencil:#9AA8A2; --grid:#2C3740;
+    --staff:#F0786A; --ok:#7CC8A0; --accent-soft:#222D35; --focus:#8EB8E0;
+    --room:#25313A; --wall:#8E9C96; --unit:#4F86C2; --unit-text:#FFFFFF; --cell:#34506B; --item:#E8A33D; --mapgrid:#202A31; --label:#CFD8D3;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#131A1F; --sheet:#1B242B; --ink:#E6ECE8; --pencil:#9AA8A2; --grid:#2C3740;
+  --staff:#F0786A; --ok:#7CC8A0; --accent-soft:#222D35; --focus:#8EB8E0;
+  --room:#25313A; --wall:#8E9C96; --unit:#4F86C2; --unit-text:#FFFFFF; --cell:#34506B; --item:#E8A33D; --mapgrid:#202A31; --label:#CFD8D3;
+}
+*,*::before,*::after{box-sizing:inherit}
+html{height:100%}
+body{margin:0;min-height:100%;background:var(--paper);color:var(--ink);
+  font-family:"Public Sans",system-ui,-apple-system,"Segoe UI",Arial,sans-serif;font-size:16px;line-height:1.5;font-variant-numeric:tabular-nums}
+h1,h2,h3{font-family:"Source Serif 4",Georgia,"Times New Roman",serif;font-weight:650;line-height:1.2;margin:0}
+a{color:var(--focus)}
+.wrap{max-width:1280px;margin:0 auto;padding:24px 20px 48px}
+header.top{display:flex;align-items:baseline;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:20px}
+header.top h1{font-size:clamp(1.5rem,3vw,2.1rem)}
+header.top p{margin:4px 0 0;color:var(--pencil);max-width:70ch}
+.theme-btn{background:none;border:1px solid var(--grid);color:var(--ink);border-radius:6px;padding:6px 10px;font:inherit;font-size:.85rem;cursor:pointer}
+.layout{display:grid;grid-template-columns:230px 1fr;gap:24px;align-items:start}
+nav.rail{position:sticky;top:calc(16px + env(safe-area-inset-top,0px));display:flex;flex-direction:column;gap:2px}
+nav.rail .sep{height:1px;background:var(--grid);margin:8px 0}
+nav.rail button{display:grid;grid-template-columns:2.2em 1fr;align-items:baseline;text-align:left;background:none;border:0;border-left:3px solid transparent;
+  color:var(--ink);font:inherit;font-size:.95rem;padding:8px 10px;cursor:pointer;border-radius:0 6px 6px 0}
+nav.rail button .n{font-family:"Source Serif 4",Georgia,serif;color:var(--pencil);font-weight:650}
+nav.rail button[aria-selected="true"]{border-left-color:var(--staff);background:var(--accent-soft)}
+nav.rail button[aria-selected="true"] .n{color:var(--staff)}
+nav.rail button:hover{background:var(--accent-soft)}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.searchbar{display:flex;gap:10px;margin-bottom:12px}
+.searchbar input{flex:1;font:inherit;color:var(--ink);background:var(--sheet);border:1px solid var(--grid);border-radius:6px;padding:7px 10px}
+.cols{display:grid;grid-template-columns:1fr minmax(280px,360px);gap:20px;align-items:start}
+#mapwrap{position:relative;height:min(72vh,660px);background:var(--sheet);border:1px solid var(--grid);border-radius:8px;overflow:hidden}
+svg{width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none;display:block}
+#tools{position:absolute;left:8px;bottom:8px;display:flex;flex-wrap:wrap;gap:6px;max-width:calc(100% - 16px)}
+#tools button,#views{font:inherit;font-size:.85rem;color:var(--ink);background:var(--sheet);border:1px solid var(--grid);border-radius:6px;padding:5px 10px;cursor:pointer}
+#tools button.on{background:var(--item);color:#1E2B3A;border-color:var(--item)}
+#views{position:absolute;right:8px;top:8px;max-width:70%}
+#hint{position:absolute;left:8px;top:48px;right:8px;font-size:.85rem;background:var(--accent-soft);border:1px solid var(--item);border-radius:6px;padding:5px 9px;display:none;pointer-events:none}
+#hint.show{display:block}
+#panel{min-width:0}
+#panel h2{font-size:1.5rem;margin-bottom:6px}
+#panel h3{font-size:1.1rem;margin:16px 0 6px}
+#panel p{margin:6px 0}
+.card{background:var(--sheet);border:1px solid var(--grid);border-radius:8px;padding:14px 16px;margin-bottom:12px}
+.kv{display:grid;grid-template-columns:120px 1fr;gap:3px 10px;font-size:.92rem}
+.kv b{font-weight:500;color:var(--pencil)}
+.list{list-style:none;margin:0;padding:0}
+.list li{padding:8px 10px;border:1px solid var(--grid);border-left:3px solid var(--unit);border-radius:6px;margin-bottom:6px;background:var(--sheet);cursor:pointer;display:flex;justify-content:space-between;gap:8px}
+.list li:hover{background:var(--accent-soft)}
+.tag{font:600 .72rem/1.6 system-ui,sans-serif;letter-spacing:.04em;padding:0 7px;border-radius:4px;background:var(--accent-soft);color:var(--pencil);white-space:nowrap}
+.tag.low{background:var(--staff);color:#fff}.tag.loan{background:var(--item);color:#1E2B3A}
+.muted{color:var(--pencil);font-size:.88rem}
+form label{display:block;font-size:.85rem;color:var(--pencil);margin:10px 0 4px}
+form input,form select,form textarea{width:100%;font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--grid);border-radius:6px;padding:7px 9px}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:10px}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.btns button{font:inherit;font-size:.9rem;padding:6px 12px;border-radius:6px;border:1px solid var(--grid);background:none;color:var(--ink);cursor:pointer}
+.btns button.primary{background:var(--ink);color:var(--sheet);border-color:var(--ink)}
+.btns button.danger{color:var(--staff);border-color:var(--staff)}
+.ev{border-left:3px solid var(--staff);padding:3px 0 3px 10px;margin:6px 0;font-size:.92rem}
+.lbl{font-family:"Public Sans",system-ui,Arial,sans-serif;pointer-events:none}
+.note{color:var(--pencil);font-size:.9rem;margin-top:8px}
+.back{margin-top:6px!important}
+@media (max-width:980px){.cols{grid-template-columns:1fr}#mapwrap{height:60vh}}
+@media (max-width:860px){
+  .layout{grid-template-columns:1fr}
+  nav.rail{position:sticky;top:env(safe-area-inset-top,0px);z-index:2;flex-direction:row;overflow-x:auto;background:var(--paper);padding:6px 0;border-bottom:1px solid var(--grid)}
+  nav.rail .sep{width:1px;height:auto;margin:0 4px}
+  nav.rail button{grid-template-columns:auto auto;gap:6px;white-space:nowrap;border-left:0;border-bottom:3px solid transparent;border-radius:6px 6px 0 0}
+  nav.rail button[aria-selected="true"]{border-bottom-color:var(--staff)}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top">
+  <div>
+    <h1>Micro-GIS Explorer</h1>
+    <p>A small micro-GIS in your browser, following the method of the book: areas contain locations, locations hold assets, and assets have events. Open the sample shop or the sample flat, tap a rack bay or cupboard, or map your own premises.</p>
+    <p class="back"><a href="index.html">All apps</a></p>
+  </div>
+  <button class="theme-btn" id="themeBtn" type="button">Switch theme</button>
+</header>
+<div class="layout">
+<nav class="rail" role="tablist" aria-label="Projects and tools">
+  <button role="tab" data-ds="shop" aria-selected="true"><span class="n">12</span><span>Small shop</span></button>
+  <button role="tab" data-ds="home"><span class="n">14</span><span>Four-room flat</span></button>
+  <button role="tab" data-ds="mine"><span class="n">4</span><span>My own premises</span></button>
+  <div class="sep"></div>
+  <button id="btnReports" type="button"><span class="n">11</span><span>Reports</span></button>
+  <button id="btnFile" type="button"><span class="n">5</span><span>Save / Load</span></button>
+  <button id="btnHelp" type="button"><span class="n">3</span><span>Help</span></button>
+</nav>
+<main>
+  <div class="searchbar"><input id="search" type="search" placeholder="Search assets and locations (try glue, laser, A4)" aria-label="Search"></div>
+  <select id="dataset" hidden><option value="home"></option><option value="shop"></option><option value="mine"></option></select>
+  <div class="cols">
+    <div id="mapwrap">
+      <svg id="map" xmlns="http://www.w3.org/2000/svg" aria-label="Plan"></svg>
+      <div id="tools">
+        <button id="zin" title="Zoom in">+</button>
+        <button id="zout" title="Zoom out">&minus;</button>
+        <button id="zfit" title="Fit view">Fit</button>
+        <button id="drawArea" title="Draw a new area">+ Area</button>
+        <button id="drawLoc" title="Draw a new location">+ Location</button>
+      </div>
+      <select id="views" title="Go to a view"></select>
+      <div id="hint"></div>
+    </div>
+    <div id="panel" aria-live="polite"></div>
+  </div>
+</main>
+</div>
+<p class="note">The numbers beside each item are the chapters of the book on that topic. All work runs in your browser; your projects are kept on this device only and no data are sent anywhere. Use Save / Load to keep a copy.</p>
+<p class="note">Copyright © 2026 Yam Khoon Tor. All rights reserved. Companion to <i>Micro-GIS: Map, Find and Manage Assets in a Small Business</i>. For the reader’s own household or organisation only; not to be copied for others, redistributed, sold or published, in original or modified form, without the author’s written permission. The app is for guidance and its results should be checked independently; the author accepts no liability for their use. The app was built with the help of Claude (Anthropic).</p>
+</div>
+<script>
+"use strict";
+const SAMPLES = {"home":{"mode":"home","areas":[{"geom":[[0.0,0.0],[6.5,0.0],[6.5,5.0],[0.0,5.0]],"area_id":"LD","name":"Living and dining","level":"1"},{"geom":[[6.5,0.0],[9.5,0.0],[9.5,3.5],[6.5,3.5]],"area_id":"KIT","name":"Kitchen","level":"1"},{"geom":[[9.5,0.0],[11.0,0.0],[11.0,5.0],[9.5,5.0]],"area_id":"SY","name":"Service yard","level":"1"},{"geom":[[6.5,3.5],[8.0,3.5],[8.0,5.0],[6.5,5.0]],"area_id":"HS","name":"Household shelter","level":"1"},{"geom":[[8.0,3.5],[9.5,3.5],[9.5,5.0],[8.0,5.0]],"area_id":"BA2","name":"Bath 2","level":"1"},{"geom":[[4.0,5.0],[11.0,5.0],[11.0,6.5],[5.5,6.5],[5.5,7.5],[4.0,7.5]],"area_id":"COR","name":"Corridor","level":"1"},{"geom":[[0.0,5.0],[4.0,5.0],[4.0,9.5],[0.0,9.5]],"area_id":"BR1","name":"Bedroom 1","level":"1"},{"geom":[[4.0,7.5],[5.5,7.5],[5.5,9.5],[4.0,9.5]],"area_id":"BA1","name":"Bath 1","level":"1"},{"geom":[[5.5,6.5],[8.5,6.5],[8.5,9.5],[5.5,9.5]],"area_id":"BR2","name":"Bedroom 2","level":"1"},{"geom":[[8.5,6.5],[11.0,6.5],[11.0,9.5],[8.5,9.5]],"area_id":"BR3","name":"Bedroom 3","level":"1"}],"locations":[{"geom":[[2.0,0.1],[4.5,0.1],[4.5,0.55],[2.0,0.55]],"location_id":"LD-C01","area_id":"LD","name":"TV console","type":"C","level":"1"},{"geom":[[0.1,2.8],[0.5,2.8],[0.5,4.8],[0.1,4.8]],"location_id":"LD-S01","area_id":"LD","name":"Shelf unit, west wall","type":"S","level":"1"},{"geom":[[5.8,0.1],[6.4,0.1],[6.4,1.2],[5.8,1.2]],"location_id":"LD-C02","area_id":"LD","name":"Shoe cabinet by the door","type":"C","level":"1"},{"geom":[[6.6,0.1],[9.4,0.1],[9.4,0.7],[6.6,0.7]],"location_id":"KIT-C01","area_id":"KIT","name":"Base and wall cabinets, south wall","type":"C","level":"1"},{"geom":[[8.8,2.8],[9.4,2.8],[9.4,3.4],[8.8,3.4]],"location_id":"KIT-P01","area_id":"KIT","name":"Tall pantry","type":"P","level":"1"},{"geom":[[6.6,3.6],[7.9,3.6],[7.9,4.0],[6.6,4.0]],"location_id":"HS-R01","area_id":"HS","name":"Shelter rack, south side","type":"R","level":"1"},{"geom":[[6.6,4.5],[7.9,4.5],[7.9,4.9],[6.6,4.9]],"location_id":"HS-R02","area_id":"HS","name":"Shelter rack, north side","type":"R","level":"1"},{"geom":[[10.5,0.1],[10.9,0.1],[10.9,1.5],[10.5,1.5]],"location_id":"SY-C01","area_id":"SY","name":"Service yard cabinet","type":"C","level":"1"},{"geom":[[0.1,5.1],[2.5,5.1],[2.5,5.7],[0.1,5.7]],"location_id":"BR1-W01","area_id":"BR1","name":"Wardrobe, door side","type":"W","level":"1"},{"geom":[[0.1,8.9],[1.8,8.9],[1.8,9.4],[0.1,9.4]],"location_id":"BR1-W02","area_id":"BR1","name":"Wardrobe, window side","type":"W","level":"1"},{"geom":[[3.4,8.4],[3.9,8.4],[3.9,9.4],[3.4,9.4]],"location_id":"BR1-D01","area_id":"BR1","name":"Dresser","type":"D","level":"1"},{"geom":[[5.6,9.0],[7.6,9.0],[7.6,9.4],[5.6,9.4]],"location_id":"BR2-W01","area_id":"BR2","name":"Wardrobe","type":"W","level":"1"},{"geom":[[8.0,6.6],[8.4,6.6],[8.4,8.0],[8.0,8.0]],"location_id":"BR2-B01","area_id":"BR2","name":"Bookshelf","type":"B","level":"1"},{"geom":[[9.0,9.0],[10.9,9.0],[10.9,9.4],[9.0,9.4]],"location_id":"BR3-W01","area_id":"BR3","name":"Wardrobe","type":"W","level":"1"}],"elevations":[{"geom":[[100.0,0.0],[101.7,0.0],[101.7,0.3],[100.0,0.3]],"cell_id":"BR1-W02-S1","location_id":"BR1-W02","shelf_no":1},{"geom":[[100.0,0.3],[101.7,0.3],[101.7,0.9],[100.0,0.9]],"cell_id":"BR1-W02-S2","location_id":"BR1-W02","shelf_no":2},{"geom":[[100.0,0.9],[101.7,0.9],[101.7,1.4],[100.0,1.4]],"cell_id":"BR1-W02-S3","location_id":"BR1-W02","shelf_no":3},{"geom":[[100.0,1.4],[101.7,1.4],[101.7,1.9],[100.0,1.9]],"cell_id":"BR1-W02-S4","location_id":"BR1-W02","shelf_no":4},{"geom":[[100.0,1.9],[101.7,1.9],[101.7,2.4],[100.0,2.4]],"cell_id":"BR1-W02-S5","location_id":"BR1-W02","shelf_no":5}],"services":[{"geom":[[120.0,0.3],[123.0,0.3]],"type":"Water","face":"Wall","wall_name":"KIT south","height_or_depth":0.3,"source":"As-built drawing","confidence":"High"},{"geom":[[120.0,1.2],[123.0,1.2]],"type":"Power","face":"Wall","wall_name":"KIT south","height_or_depth":1.2,"source":"Detector","confidence":"Low"},{"geom":[[122.0,1.2],[122.0,2.8]],"type":"Power","face":"Wall","wall_name":"KIT south","height_or_depth":1.2,"source":"Detector","confidence":"Low"},{"geom":[[7.0,0.9],[9.2,0.9]],"type":"Drainage","face":"Floor","height_or_depth":0.1,"source":"Observed during works","confidence":"Medium"}],"assets":[{"asset_id":"{0add9401-cf99-4823-a92c-4075132fc230}","name":"Passport folder","category":"Documents","location_id":"BR1-W02","cell_id":"BR1-W02-S3","shelf_no":3,"height_band":"Eye level","date_added":"2026-12-01","notes":"Blue folder, behind the shoe boxes","status":"In place"},{"asset_id":"{39228b0c-e71c-4df9-ba74-1a73eafd80a0}","name":"Birth certificates","category":"Documents","location_id":"BR1-W02","cell_id":"BR1-W02-S3","shelf_no":3,"height_band":"Eye level","date_added":"2026-12-01","notes":"In the same blue folder","status":"In place"},{"asset_id":"{c9d5e4b7-4218-4d93-be16-06222ff39e10}","name":"Jewellery box","category":"Keepsakes","location_id":"BR1-W02","cell_id":"BR1-W02-S2","shelf_no":2,"height_band":"Low","date_added":"2026-12-01","status":"In place"},{"asset_id":"{c3ceedb4-92a3-4158-b01f-62269815651d}","name":"Old phones and chargers","category":"Electronics","location_id":"BR1-W02","cell_id":"BR1-W02-S1","shelf_no":1,"height_band":"Low","date_added":"2026-12-01","notes":"Shoe box marked PHONES","status":"In place"},{"asset_id":"{aac2f209-73a6-4417-8495-439cab0b1a0d}","name":"Winter jackets","category":"Clothing","location_id":"BR1-W02","cell_id":"BR1-W02-S5","shelf_no":5,"height_band":"Top","date_added":"2026-12-01","notes":"Vacuum bag","status":"In place"},{"asset_id":"{4ab95cf2-da1d-402d-880b-a8bfe1390c28}","name":"Spare bedsheets","category":"Clothing","location_id":"BR1-W01","shelf_no":4,"height_band":"High","date_added":"2026-12-01","status":"In place"},{"asset_id":"{c1f53b4a-5a54-410c-b8ed-07293a13d95c}","name":"Hair dryer","category":"Electronics","location_id":"BR1-D01","shelf_no":2,"height_band":"Low","date_added":"2026-12-01","status":"In place"},{"asset_id":"{7f40263d-0031-48de-821c-c412c527e5d9}","name":"Warranty cards and manuals","category":"Documents","location_id":"LD-S01","shelf_no":2,"height_band":"Low","date_added":"2026-12-01","notes":"Box file, labelled MANUALS","status":"In place"},{"asset_id":"{5b3f6258-1ec5-4398-8003-d335edc619e2}","name":"Board games","category":"Other","location_id":"LD-S01","shelf_no":1,"height_band":"Low","date_added":"2026-12-01","status":"In place"},{"asset_id":"{525a5ec5-7d7b-4b35-bd9c-d1469822a1e7}","name":"Spare TV remote","category":"Electronics","location_id":"LD-C01","shelf_no":1,"height_band":"Low","date_added":"2026-12-01","status":"In place"},{"asset_id":"{fad59457-e27c-4efd-a521-d6c773569e78}","name":"Umbrellas","category":"Other","location_id":"LD-C02","shelf_no":1,"height_band":"Low","date_added":"2026-12-01","status":"In place"},{"asset_id":"{8955ef83-7748-43a8-a5c0-506972b8c575}","name":"Spare house keys","category":"Other","location_id":"LD-C02","shelf_no":3,"height_band":"Eye level","date_added":"2026-12-01","notes":"Small tin, top shelf","status":"In place"},{"asset_id":"{b908c986-0b32-4e79-bb39-2a3d6050bcb4}","name":"Rice cooker (spare)","category":"Kitchen","location_id":"KIT-C01","shelf_no":1,"height_band":"Low","date_added":"2026-12-01","notes":"Lower cabinet, left","status":"In place"},{"asset_id":"{9b2cedf0-9a0e-49e6-8b5a-b65faa07cde1}","name":"Party plates and cups","category":"Kitchen","location_id":"KIT-C01","shelf_no":4,"height_band":"High","date_added":"2026-12-01","notes":"Wall cabinet, right","status":"In place"},{"asset_id":"{27a05e50-0bdb-4938-8393-4ab7682e3d0f}","name":"Canned food stock","category":"Kitchen","location_id":"KIT-P01","shelf_no":2,"height_band":"Low","date_added":"2026-12-01","status":"In place"},{"asset_id":"{62b2f627-320e-419f-80cf-7838b427f5df}","name":"Festive decorations","category":"Festive","location_id":"HS-R01","shelf_no":4,"height_band":"High","date_added":"2026-12-01","notes":"Two red boxes, labelled CNY","status":"In place"},{"asset_id":"{a6423dd3-48ad-4610-a095-f58287809968}","name":"Christmas tree (artificial)","category":"Festive","location_id":"HS-R02","shelf_no":1,"height_band":"Low","date_added":"2026-12-01","notes":"Long box","status":"In place"},{"asset_id":"{4291406e-1faa-453b-bc31-75e90181db50}","name":"Toolbox","category":"Tools","location_id":"HS-R01","shelf_no":2,"height_band":"Low","date_added":"2026-12-01","status":"In place"},{"asset_id":"{bcb59c40-1861-4113-930d-008ab4ae80a4}","name":"Electric drill","category":"Tools","location_id":"HS-R01","shelf_no":2,"height_band":"Low","date_added":"2026-12-01","notes":"Green case","status":"In place"},{"asset_id":"{c6693d54-e4c4-462c-bfc2-d5bd0ad811b5}","name":"Air-con remote spares and filters","category":"Spare parts","location_id":"HS-R02","shelf_no":3,"height_band":"Eye level","date_added":"2026-12-01","status":"In place"},{"asset_id":"{62323fc1-0237-4854-b59a-13c579bbf0c5}","name":"Light bulbs (spare)","category":"Spare parts","location_id":"HS-R02","shelf_no":3,"height_band":"Eye level","date_added":"2026-12-01","status":"In place"},{"asset_id":"{5ece30e1-468c-470f-aa45-dcf022d82b2c}","name":"First-aid box","category":"Medical","location_id":"SY-C01","shelf_no":3,"height_band":"Eye level","date_added":"2026-12-01","notes":"Check expiry dates yearly","status":"In place"},{"asset_id":"{3c360be1-e8ce-438a-87ed-943153b757ab}","name":"Extension cords","category":"Electronics","location_id":"SY-C01","shelf_no":2,"height_band":"Low","date_added":"2026-12-01","status":"In place"},{"asset_id":"{ad2af4c1-b5f3-4bcd-a1d5-e671c2cad393}","name":"Photo albums","category":"Keepsakes","location_id":"BR2-B01","shelf_no":1,"height_band":"Low","date_added":"2026-12-01","status":"In place"},{"asset_id":"{b02dce4e-40f0-425a-a6ae-57be4415fa46}","name":"School certificates","category":"Documents","location_id":"BR2-W01","shelf_no":3,"height_band":"Eye level","date_added":"2026-12-01","notes":"Green folder","status":"In place"},{"asset_id":"{b9f12b9e-bde4-40ec-9d2e-0a874b94da3c}","name":"Camping gear","category":"Other","location_id":"BR3-W01","shelf_no":5,"height_band":"Top","date_added":"2026-12-01","notes":"Top shelf, use step stool","status":"In place"}],"events":[]},"shop":{"mode":"business","areas":[{"geom":[[0.0,0.0],[9.0,0.0],[9.0,8.0],[0.0,8.0]],"area_id":"SF","name":"Sales floor","level":"1","site":"TPY"},{"geom":[[9.0,0.0],[14.0,0.0],[14.0,5.5],[9.0,5.5]],"area_id":"STK","name":"Stockroom","level":"1","site":"TPY"},{"geom":[[9.0,5.5],[11.5,5.5],[11.5,8.0],[9.0,8.0]],"area_id":"OFF","name":"Office","level":"1","site":"TPY"},{"geom":[[11.5,5.5],[14.0,5.5],[14.0,8.0],[11.5,8.0]],"area_id":"WC","name":"WC","level":"1","site":"TPY"},{"geom":[[39.0,5.5],[44.0,5.5],[44.0,8.0],[39.0,8.0]],"area_id":"MEZ","name":"Mezzanine store","level":"M","site":"TPY"}],"locations":[{"geom":[[1.5,1.5],[6.5,1.5],[6.5,2.1],[1.5,2.1]],"location_id":"SF-G01","area_id":"SF","name":"Gondola 1 (paper and filing)","type":"G","level":"1"},{"geom":[[1.5,3.5],[6.5,3.5],[6.5,4.1],[1.5,4.1]],"location_id":"SF-G02","area_id":"SF","name":"Gondola 2 (writing and filing)","type":"G","level":"1"},{"geom":[[1.5,5.5],[6.5,5.5],[6.5,6.1],[1.5,6.1]],"location_id":"SF-G03","area_id":"SF","name":"Gondola 3 (tools and fasteners)","type":"G","level":"1"},{"geom":[[0.1,0.5],[0.5,0.5],[0.5,7.5],[0.1,7.5]],"location_id":"SF-W01","area_id":"SF","name":"Wall shelf, west wall","type":"S","level":"1"},{"geom":[[7.0,6.5],[8.8,6.5],[8.8,7.5],[7.0,7.5]],"location_id":"SF-C01","area_id":"SF","name":"Cash counter","type":"C","level":"1"},{"geom":[[9.3,0.1],[10.45,0.1],[10.45,0.7],[9.3,0.7]],"location_id":"STK-A1-B01","area_id":"STK","name":"Rack bay, aisle 1, bay 1","type":"R","level":"1"},{"geom":[[10.45,0.1],[11.6,0.1],[11.6,0.7],[10.45,0.7]],"location_id":"STK-A1-B02","area_id":"STK","name":"Rack bay, aisle 1, bay 2","type":"R","level":"1"},{"geom":[[11.6,0.1],[12.75,0.1],[12.75,0.7],[11.6,0.7]],"location_id":"STK-A1-B03","area_id":"STK","name":"Rack bay, aisle 1, bay 3","type":"R","level":"1"},{"geom":[[12.75,0.1],[13.9,0.1],[13.9,0.7],[12.75,0.7]],"location_id":"STK-A1-B04","area_id":"STK","name":"Rack bay, aisle 1, bay 4","type":"R","level":"1"},{"geom":[[9.3,2.4],[10.45,2.4],[10.45,3.0],[9.3,3.0]],"location_id":"STK-A2-B01","area_id":"STK","name":"Rack bay, aisle 2, bay 1","type":"R","level":"1"},{"geom":[[10.45,2.4],[11.6,2.4],[11.6,3.0],[10.45,3.0]],"location_id":"STK-A2-B02","area_id":"STK","name":"Rack bay, aisle 2, bay 2","type":"R","level":"1"},{"geom":[[11.6,2.4],[12.75,2.4],[12.75,3.0],[11.6,3.0]],"location_id":"STK-A2-B03","area_id":"STK","name":"Rack bay, aisle 2, bay 3","type":"R","level":"1"},{"geom":[[12.75,2.4],[13.9,2.4],[13.9,3.0],[12.75,3.0]],"location_id":"STK-A2-B04","area_id":"STK","name":"Rack bay, aisle 2, bay 4","type":"R","level":"1"},{"geom":[[9.3,4.8],[10.45,4.8],[10.45,5.4],[9.3,5.4]],"location_id":"STK-A3-B01","area_id":"STK","name":"Rack bay, aisle 3, bay 1","type":"R","level":"1"},{"geom":[[10.45,4.8],[11.6,4.8],[11.6,5.4],[10.45,5.4]],"location_id":"STK-A3-B02","area_id":"STK","name":"Rack bay, aisle 3, bay 2","type":"R","level":"1"},{"geom":[[11.6,4.8],[12.75,4.8],[12.75,5.4],[11.6,5.4]],"location_id":"STK-A3-B03","area_id":"STK","name":"Rack bay, aisle 3, bay 3","type":"R","level":"1"},{"geom":[[12.75,4.8],[13.9,4.8],[13.9,5.4],[12.75,5.4]],"location_id":"STK-A3-B04","area_id":"STK","name":"Rack bay, aisle 3, bay 4","type":"R","level":"1"},{"geom":[[9.2,7.3],[10.6,7.3],[10.6,7.9],[9.2,7.9]],"location_id":"OFF-K01","area_id":"OFF","name":"Loan equipment locker","type":"K","level":"1"},{"geom":[[39.2,5.7],[41.2,5.7],[41.2,6.5],[39.2,6.5]],"location_id":"MEZ-K01","area_id":"MEZ","name":"Cage 1 (seasonal stock)","type":"K","level":"M"},{"geom":[[41.8,5.7],[43.8,5.7],[43.8,6.5],[41.8,6.5]],"location_id":"MEZ-K02","area_id":"MEZ","name":"Cage 2 (bulk cartons)","type":"K","level":"M"}],"elevations":[{"geom":[[100.0,0.0],[102.3,0.0],[102.3,1.1],[100.0,1.1]],"cell_id":"STK-A2-B01-L1","location_id":"STK-A2-B01","shelf_no":1},{"geom":[[100.0,1.1],[102.3,1.1],[102.3,2.2],[100.0,2.2]],"cell_id":"STK-A2-B01-L2","location_id":"STK-A2-B01","shelf_no":2},{"geom":[[100.0,2.2],[102.3,2.2],[102.3,3.3],[100.0,3.3]],"cell_id":"STK-A2-B01-L3","location_id":"STK-A2-B01","shelf_no":3},{"geom":[[100.0,3.3],[102.3,3.3],[102.3,4.4],[100.0,4.4]],"cell_id":"STK-A2-B01-L4","location_id":"STK-A2-B01","shelf_no":4},{"geom":[[102.3,0.0],[104.6,0.0],[104.6,1.1],[102.3,1.1]],"cell_id":"STK-A2-B02-L1","location_id":"STK-A2-B02","shelf_no":1},{"geom":[[102.3,1.1],[104.6,1.1],[104.6,2.2],[102.3,2.2]],"cell_id":"STK-A2-B02-L2","location_id":"STK-A2-B02","shelf_no":2},{"geom":[[102.3,2.2],[104.6,2.2],[104.6,3.3],[102.3,3.3]],"cell_id":"STK-A2-B02-L3","location_id":"STK-A2-B02","shelf_no":3},{"geom":[[102.3,3.3],[104.6,3.3],[104.6,4.4],[102.3,4.4]],"cell_id":"STK-A2-B02-L4","location_id":"STK-A2-B02","shelf_no":4},{"geom":[[104.6,0.0],[106.9,0.0],[106.9,1.1],[104.6,1.1]],"cell_id":"STK-A2-B03-L1","location_id":"STK-A2-B03","shelf_no":1},{"geom":[[104.6,1.1],[106.9,1.1],[106.9,2.2],[104.6,2.2]],"cell_id":"STK-A2-B03-L2","location_id":"STK-A2-B03","shelf_no":2},{"geom":[[104.6,2.2],[106.9,2.2],[106.9,3.3],[104.6,3.3]],"cell_id":"STK-A2-B03-L3","location_id":"STK-A2-B03","shelf_no":3},{"geom":[[104.6,3.3],[106.9,3.3],[106.9,4.4],[104.6,4.4]],"cell_id":"STK-A2-B03-L4","location_id":"STK-A2-B03","shelf_no":4},{"geom":[[106.9,0.0],[109.2,0.0],[109.2,1.1],[106.9,1.1]],"cell_id":"STK-A2-B04-L1","location_id":"STK-A2-B04","shelf_no":1},{"geom":[[106.9,1.1],[109.2,1.1],[109.2,2.2],[106.9,2.2]],"cell_id":"STK-A2-B04-L2","location_id":"STK-A2-B04","shelf_no":2},{"geom":[[106.9,2.2],[109.2,2.2],[109.2,3.3],[106.9,3.3]],"cell_id":"STK-A2-B04-L3","location_id":"STK-A2-B04","shelf_no":3},{"geom":[[106.9,3.3],[109.2,3.3],[109.2,4.4],[106.9,4.4]],"cell_id":"STK-A2-B04-L4","location_id":"STK-A2-B04","shelf_no":4}],"services":[],"assets":[{"asset_id":"{87655f7c-72cf-4ee6-bc24-269f05dd54d6}","name":"A4 copier paper 80gsm","category":"Paper","location_id":"STK-A2-B03","cell_id":"STK-A2-B03-L2","shelf_no":2,"height_band":"Eye level","date_added":"2026-12-01","quantity":12,"unit":"Ream","reorder_level":10,"barcode":"SKU-1001","value":5.5,"owner":"Shop","status":"In store","supplier":"Supplier A","edited_by":"owner","edited_on":"2026-12-01T09:00:00"},{"asset_id":"{f752c379-222f-445e-9244-c0609917925b}","name":"Envelopes C4 (pack of 50)","category":"Paper","location_id":"STK-A2-B03","cell_id":"STK-A2-B03-L3","shelf_no":3,"height_band":"Eye level","date_added":"2026-12-01","quantity":30,"unit":"Pack","reorder_level":10,"barcode":"SKU-1002","value":6.2,"owner":"Shop","status":"In store","supplier":"Supplier A","edited_by":"owner","edited_on":"2026-12-01T09:00:00"},{"asset_id":"{0653818c-0d1a-409b-94d9-73d20689918c}","name":"Glue sticks 21 g","category":"Adhesives","location_id":"STK-A2-B03","cell_id":"STK-A2-B03-L1","shelf_no":1,"height_band":"Low","date_added":"2026-12-01","quantity":4,"unit":"Piece","reorder_level":10,"barcode":"SKU-1003","value":1.2,"owner":"Shop","status":"In store","supplier":"Supplier B","edited_by":"owner","edited_on":"2026-12-01T09:00:00"},{"asset_id":"{705d77da-aab1-4131-a889-1f21cfdc7802}","name":"Staplers, desktop","category":"Writing","location_id":"STK-A2-B03","cell_id":"STK-A2-B03-L4","shelf_no":4,"height_band":"High","date_added":"2026-12-01","quantity":9,"unit":"Piece","reorder_level":4,"barcode":"SKU-1004","value":8.9,"owner":"Shop","status":"In store","supplier":"Supplier B","edited_by":"owner","edited_on":"2026-12-01T09:00:00"},{"asset_id":"{679f5b6f-4b00-4758-961a-5c4b6137d1fd}","name":"A3 copier paper 80gsm","category":"Paper","location_id":"STK-A2-B01","cell_id":"STK-A2-B01-L2","shelf_no":2,"height_band":"Eye level","date_added":"2026-12-01","quantity":6,"unit":"Ream","reorder_level":4,"barcode":"SKU-1005","value":11.0,"owner":"Shop","status":"In store","supplier":"Supplier A","edited_by":"owner","edited_on":"2026-12-01T09:00:00"},{"asset_id":"{2e0801ec-1b13-4020-a6a0-9d075d9fceb6}","name":"Coloured paper, assorted","category":"Paper","location_id":"STK-A2-B01","cell_id":"STK-A2-B01-L3","shelf_no":3,"height_band":"Eye level","date_added":"2026-12-01","quantity":15,"unit":"Ream","reorder_level":5,"barcode":"SKU-1006","value":7.5,"owner":"Shop","status":"In store","supplier":"Supplier A","edited_by":"owner","edited_on":"2026-12-01T09:00:00"},{"asset_id":"{41660349-42e6-474b-9db4-2184a5cff2ca}","name":"Ring binders A4","category":"Filing","location_id":"STK-A2-B02","cell_id":"STK-A2-B02-L2","shelf_no":2,"height_band":"Eye level","date_added":"2026-12-01","quantity":40,"unit":"Piece","reorder_level":15,"barcode":"SKU-1007","value":2.8,"owner":"Shop","status":"In store","supplier":"Supplier C","edited_by":"owner","edited_on":"2026-12-01T09:00:00"},{"asset_id":"{02e01db4-84c5-459d-a3cd-b67aee0a9c68}","name":"Clear folders (pack of 20)","category":"Filing","location_id":"STK-A2-B02","cell_id":"STK-A2-B02-L3","shelf_no":3,"height_band":"Eye level","date_added":"2026-12-01","quantity":22,"unit":"Pack","reorder_level":8,"barcode":"SKU-1008","value":4.5,"owner":"Shop","status":"In store","supplier":"Supplier C","edited_by":"owner","edited_on":"2026-12-01T09:00:00"},{"asset_id":"{c3dce32c-8ac5-428d-ae4e-9940362632ed}","name":"Ballpoint pens, blue (box of 50)","category":"Writing","location_id":"STK-A2-B04","cell_id":"STK-A2-B04-L2","shelf_no":2,"height_band":"Eye level","date_added":"2026-12-01","quantity":8,"unit":"Box","reorder_level":3,"barcode":"SKU-1009","value":12.0,"owner":"Shop","status":"In store","supplier":"Supplier B","edited_by":"owner","edited_on":"2026-12-01T09:00:00"},{"asset_id":"{bfd8ffd8-d9f9-4b5c-ae74-8127d9fcf34b}","name":"Highlighters (pack of 4)","category":"Writing","location_id":"STK-A2-B04","cell_id":"STK-A2-B04-L3","shelf_no":3,"height_band":"Eye level","date_added":"2026-12-01","quantity":18,"unit":"Pack","reorder_level":6,"barcode":"SKU-1010","value":3.9,"owner":"Shop","status":"In store","supplier":"Supplier B","edited_by":"owner","edited_on":"2026-12-01T09:00:00"},{"asset_id":"{ce86394b-c7da-4289-ba99-2b12908d0dee}","name":"Masking tape 24 mm","category":"Adhesives","location_id":"STK-A1-B02","shelf_no":3,"height_band":"Eye level","date_added":"2026-12-01","quantity":2,"unit":"Roll","reorder_level":6,"barcode":"SKU-1011","value":1.8,"owner":"Shop","status":"In store","supplier":"Supplier D","edited_by":"owner","edited_on":"2026-12-01T09:00:00"},{"asset_id":"{13bd7619-8b86-4311-84a9-9242ff8c198a}","name":"Packing tape, clear","category":"Packaging","location_id":"STK-A1-B02","shelf_no":2,"height_band":"Eye level","date_added":"2026-12-01","quantity":24,"unit":"Roll","reorder_level":10,"barcode":"SKU-1012","value":2.2,"owner":"Shop","status":"In store","supplier":"Supplier D","edited_by":"owner","edited_on":"2026-12-01T09:00:00"},{"asset_id":"{ff23f5ff-60a6-4082-ba57-4e69361c8bff}","name":"Bubble wrap roll","category":"Packaging","location_id":"STK-A1-B01","shelf_no":1,"height_band":"Low","date_added":"2026-12-01","quantity":3,"unit":"Roll","reorder_level":2,"barcode":"SKU-1013","value":18.0,"owner":"Shop","status":"In store","supplier":"Supplier D","edited_by":"owner","edited_on":"2026-12-01T09:00:00"},{"asset_id":"{64a74861-a27b-431a-b34e-97577e29f16d}","name":"Carton boxes, medium (flat)","category":"Packaging","location_id":"STK-A1-B01","shelf_no":2,"height_band":"Eye level","date_added":"2026-12-01","quantity":50,"unit":"Piece","reorder_level":20,"barcode":"SKU-1014","value":1.1,"owner":"Shop","status":"In store","supplier":"Supplier D","edited_by":"owner","edited_on":"2026-12-01T09:00:00"},{"asset_id":"{8881eae4-cfcc-4822-b24c-2b52a2d845ce}","name":"Wood screws, assorted box","category":"Fasteners","location_id":"STK-A3-B01","shelf_no":2,"height_band":"Eye level","date_added":"2026-12-01","quantity":14,"unit":"Box","reorder_level":5,"barcode":"SKU-1015","value":6.8,"owner":"Shop","status":"In store","supplier":"Supplier E","edited_by":"owner","edited_on":"2026-12-01T09:00:00"},{"asset_id":"{8eb9f1d3-daae-433c-a0a9-551dc491788f}","name":"Wall plugs, assorted","category":"Fasteners","location_id":"STK-A3-B01","shelf_no":3,"height_band":"Eye level","date_added":"2026-12-01","quantity":20,"unit":"Pack","reorder_level":8,"barcode":"SKU-1016","value":3.2,"owner":"Shop","status":"In store","supplier":"Supplier E","edited_by":"owner","edited_on":"2026-12-01T09:00:00"},{"asset_id":"{480858a9-9ec0-4de4-8719-f0caf4c70c02}","name":"Cable ties (pack of 100)","category":"Electrical","location_id":"STK-A3-B02","shelf_no":2,"height_band":"Eye level","date_added":"2026-12-01","quantity":16,"unit":"Pack","reorder_level":6,"barcode":"SKU-1017","value":4.1,"owner":"Shop","status":"In store","supplier":"Supplier F","edited_by":"owner","edited_on":"2026-12-01T09:00:00"},{"asset_id":"{49d592dd-d939-4ff3-a44a-97fb89e04330}","name":"Extension cord 3 m","category":"Electrical","location_id":"STK-A3-B02","shelf_no":3,"height_band":"Eye level","date_added":"2026-12-01","quantity":7,"unit":"Piece","reorder_level":3,"barcode":"SKU-1018","value":14.5,"owner":"Shop","status":"In store","supplier":"Supplier F","edited_by":"owner","edited_on":"2026-12-01T09:00:00"},{"asset_id":"{1a4f04c3-4987-4cbb-9441-d91984320c28}","name":"AA batteries (pack of 4)","category":"Electrical","location_id":"STK-A3-B03","shelf_no":2,"height_band":"Eye level","date_added":"2026-12-01","quantity":25,"unit":"Pack","reorder_level":10,"barcode":"SKU-1019","value":5.9,"owner":"Shop","status":"In store","supplier":"Supplier F","edited_by":"owner","edited_on":"2026-12-01T09:00:00"},{"asset_id":"{35d443c4-461a-4fe3-9f51-55e093ca16d7}","name":"Screwdriver set","category":"Tools","location_id":"STK-A3-B04","shelf_no":2,"height_band":"Eye level","date_added":"2026-12-01","quantity":5,"unit":"Piece","reorder_level":2,"barcode":"SKU-1020","value":19.9,"owner":"Shop","status":"In store","supplier":"Supplier E","edited_by":"owner","edited_on":"2026-12-01T09:00:00"},{"asset_id":"{3fffc798-1fd8-4bbb-8ca5-c5f66f6c9a93}","name":"Measuring tape 5 m","category":"Tools","location_id":"STK-A3-B04","shelf_no":3,"height_band":"Eye level","date_added":"2026-12-01","quantity":11,"unit":"Piece","reorder_level":4,"barcode":"SKU-1021","value":9.5,"owner":"Shop","status":"In store","supplier":"Supplier E","edited_by":"owner","edited_on":"2026-12-01T09:00:00"},{"asset_id":"{ff16235d-9801-4c44-9195-80aa0dbe7e10}","name":"Box files","category":"Filing","location_id":"SF-G02","shelf_no":2,"height_band":"Eye level","date_added":"2026-12-01","quantity":5,"unit":"Piece","reorder_level":8,"barcode":"SKU-1022","value":3.6,"owner":"Shop","status":"In store","supplier":"Supplier C","edited_by":"owner","edited_on":"2026-12-01T09:00:00"},{"asset_id":"{23b7acdf-06f1-4a85-abd9-a0082c1c98b6}","name":"Correction tape","category":"Writing","location_id":"SF-C01","shelf_no":2,"height_band":"Eye level","date_added":"2026-12-01","quantity":0,"unit":"Piece","reorder_level":5,"barcode":"SKU-1023","value":2.4,"owner":"Shop","status":"In store","supplier":"Supplier B","edited_by":"owner","edited_on":"2026-12-01T09:00:00"},{"asset_id":"{0c3a6f9a-1069-4ef2-a3fd-dee945f535df}","name":"A4 copier paper 80gsm","category":"Paper","location_id":"SF-G01","shelf_no":1,"height_band":"Low","date_added":"2026-12-01","quantity":8,"unit":"Ream","reorder_level":6,"barcode":"SKU-1024","value":5.5,"owner":"Shop","status":"In store","supplier":"Supplier A","edited_by":"owner","edited_on":"2026-12-01T09:00:00"},{"asset_id":"{f609ddb8-c0ae-437e-b10e-00caffe90107}","name":"Notebooks A5","category":"Paper","location_id":"SF-G01","shelf_no":3,"height_band":"Eye level","date_added":"2026-12-01","quantity":30,"unit":"Piece","reorder_level":10,"barcode":"SKU-1025","value":2.1,"owner":"Shop","status":"In store","supplier":"Supplier A","edited_by":"owner","edited_on":"2026-12-01T09:00:00"},{"asset_id":"{f42bddac-320a-4d90-899a-864f2cb9428c}","name":"Hammer, claw","category":"Tools","location_id":"SF-G03","shelf_no":3,"height_band":"Eye level","date_added":"2026-12-01","quantity":6,"unit":"Piece","reorder_level":2,"barcode":"SKU-1026","value":15.9,"owner":"Shop","status":"In store","supplier":"Supplier E","edited_by":"owner","edited_on":"2026-12-01T09:00:00"},{"asset_id":"{c9da76b3-7b65-473b-bc52-f55cb3eb8620}","name":"Superglue 3 g","category":"Adhesives","location_id":"SF-W01","shelf_no":3,"height_band":"Eye level","date_added":"2026-12-01","quantity":12,"unit":"Piece","reorder_level":6,"barcode":"SKU-1027","value":2.9,"owner":"Shop","status":"In store","supplier":"Supplier B","edited_by":"owner","edited_on":"2026-12-01T09:00:00"},{"asset_id":"{14295fb4-4156-4147-9d97-643a87f796b1}","name":"Festive gift wrap","category":"Packaging","location_id":"MEZ-K01","shelf_no":2,"height_band":"Eye level","date_added":"2026-12-01","quantity":60,"unit":"Roll","reorder_level":0,"barcode":"SKU-1028","value":1.5,"owner":"Shop","status":"In store","supplier":"Supplier D","edited_by":"owner","edited_on":"2026-12-01T09:00:00"},{"asset_id":"{c8db7802-fb0b-4dbc-b6a8-71f03b4f3a00}","name":"A4 copier paper, cartons","category":"Paper","location_id":"MEZ-K02","shelf_no":1,"height_band":"Low","date_added":"2026-12-01","quantity":10,"unit":"Carton","reorder_level":2,"barcode":"SKU-1029","value":26.0,"owner":"Shop","status":"In store","supplier":"Supplier A","edited_by":"owner","edited_on":"2026-12-01T09:00:00"},{"asset_id":"{ecc39cb4-af40-4ab3-91e0-adcdd5676f2f}","name":"Laser level LL-01","category":"Loan equipment","location_id":"OFF-K01","shelf_no":1,"height_band":"Low","date_added":"2026-01-02","notes":"Lent to regular customers; deposit required","quantity":1,"unit":"Piece","reorder_level":0,"barcode":"LL-01","value":289.0,"owner":"Shop","status":"On loan","supplier":"Supplier E","edited_by":"owner","edited_on":"2026-12-01T09:00:00"},{"asset_id":"{41c5c7db-854c-4635-8d13-7af3a6ceaddc}","name":"Laser level LL-02","category":"Loan equipment","location_id":"OFF-K01","shelf_no":1,"height_band":"Low","date_added":"2026-01-02","notes":"Lent to regular customers; deposit required","quantity":1,"unit":"Piece","reorder_level":0,"barcode":"LL-02","value":289.0,"owner":"Shop","status":"In store","supplier":"Supplier E","edited_by":"owner","edited_on":"2026-12-01T09:00:00"},{"asset_id":"{93470255-ac27-48c1-b6ee-38d44a642c2d}","name":"Step ladder LD-01","category":"Loan equipment","location_id":"OFF-K01","shelf_no":1,"height_band":"Low","date_added":"2026-01-02","notes":"Lent to regular customers; deposit required","quantity":1,"unit":"Piece","reorder_level":0,"barcode":"LD-01","value":85.0,"owner":"Shop","status":"In store","supplier":"Supplier E","edited_by":"owner","edited_on":"2026-12-01T09:00:00"},{"asset_id":"{cd973873-0c6a-4b61-962d-09291d97140f}","name":"Step ladder LD-02","category":"Loan equipment","location_id":"OFF-K01","shelf_no":1,"height_band":"Low","date_added":"2026-01-02","notes":"Lent to regular customers; deposit required","quantity":1,"unit":"Piece","reorder_level":0,"barcode":"LD-02","value":85.0,"owner":"Shop","status":"In store","supplier":"Supplier E","edited_by":"owner","edited_on":"2026-12-01T09:00:00"},{"asset_id":"{9da1111f-2e76-4926-8926-ca70c0dcf3dc}","name":"Extension ladder LD-03","category":"Loan equipment","location_id":"OFF-K01","shelf_no":1,"height_band":"Low","date_added":"2026-01-02","notes":"Lent to regular customers; deposit required","quantity":1,"unit":"Piece","reorder_level":0,"barcode":"LD-03","value":220.0,"owner":"Shop","status":"On loan","supplier":"Supplier E","edited_by":"owner","edited_on":"2026-12-01T09:00:00"}],"events":[{"event_id":"{95cb1b95-5661-4b9a-8a4f-45cc613c187c}","asset_id":"{ecc39cb4-af40-4ab3-91e0-adcdd5676f2f}","event_type":"Received","event_date":"2026-01-02","person":"owner","quantity":1,"notes":"New, with case"},{"event_id":"{615d0518-8af4-450d-9ba9-4046bb00e5c6}","asset_id":"{ecc39cb4-af40-4ab3-91e0-adcdd5676f2f}","event_type":"Checked out","event_date":"2026-03-03","person":"Ahmad (customer)","quantity":1,"due_date":"2026-03-10","notes":"Deposit taken"},{"event_id":"{e3663526-7a0a-41c1-b20b-d1f87a90dace}","asset_id":"{ecc39cb4-af40-4ab3-91e0-adcdd5676f2f}","event_type":"Returned","event_date":"2026-03-10","person":"Ahmad (customer)","quantity":1,"notes":"Good condition"},{"event_id":"{2caf3da4-1d5f-480b-889b-2c2fa0b11e9a}","asset_id":"{ecc39cb4-af40-4ab3-91e0-adcdd5676f2f}","event_type":"Inspected","event_date":"2026-06-01","person":"owner","due_date":"2026-12-01","notes":"Calibration checked"},{"event_id":"{f6035973-9708-4e4f-a4ca-e180870b8ffd}","asset_id":"{ecc39cb4-af40-4ab3-91e0-adcdd5676f2f}","event_type":"Checked out","event_date":"2026-11-28","person":"Lim (customer)","quantity":1,"due_date":"2026-12-05","notes":"Deposit taken"},{"event_id":"{f72e0285-4c68-4e9a-829f-a3732b8185ed}","asset_id":"{41c5c7db-854c-4635-8d13-7af3a6ceaddc}","event_type":"Received","event_date":"2026-01-02","person":"owner","quantity":1,"notes":"New, with case"},{"event_id":"{e98e8745-5451-468d-ad6d-19ba9376b4a1}","asset_id":"{93470255-ac27-48c1-b6ee-38d44a642c2d}","event_type":"Inspected","event_date":"2026-09-15","person":"owner","due_date":"2026-12-15","notes":"Feet and hinges OK"},{"event_id":"{53861826-7807-4ce5-a69e-1187bcf198fc}","asset_id":"{cd973873-0c6a-4b61-962d-09291d97140f}","event_type":"Inspected","event_date":"2026-09-15","person":"owner","due_date":"2026-12-15","notes":"Feet and hinges OK"},{"event_id":"{9209d358-918f-4aee-a249-8960fc45dcf7}","asset_id":"{9da1111f-2e76-4926-8926-ca70c0dcf3dc}","event_type":"Inspected","event_date":"2026-09-15","person":"owner","due_date":"2026-12-15","notes":"Rope replaced"},{"event_id":"{edd38113-6c86-430e-92f8-fbcb484bd5d1}","asset_id":"{9da1111f-2e76-4926-8926-ca70c0dcf3dc}","event_type":"Checked out","event_date":"2026-12-01","person":"Tan (customer)","quantity":1,"due_date":"2026-12-03","notes":"Deposit taken"}]}};
+const STORE_KEY = "microgis-explorer-v1";
+const CATS = {home:["Documents","Tools","Festive","Kitchen","Medical","Spare parts","Keepsakes","Clothing","Electronics","Other"],
+  business:["Paper","Writing","Filing","Adhesives","Packaging","Tools","Fasteners","Electrical","Loan equipment","Other"]};
+const LOCTYPES = {home:[["W","Wardrobe"],["C","Cabinet"],["D","Drawer chest"],["S","Shelf unit"],["B","Bookshelf"],["P","Pantry"],["R","Rack"],["X","Other"]],
+  business:[["R","Rack bay"],["G","Gondola"],["S","Wall shelf"],["C","Counter"],["K","Cage or locker"],["X","Other"]]};
+const BANDS = ["Floor","Low","Eye level","High","Top"];
+const STATUS = {home:["In place","Lent out","Given away","Discarded"],business:["In store","On loan","Under repair","Disposed"]};
+const UNITS = ["Piece","Pack","Box","Ream","Roll","Carton"];
+const EVTYPES = ["Received","Moved","Checked out","Returned","Inspected","Repaired","Counted","Disposed"];
+const today = () => new Date().toISOString().slice(0,10);
+const uid = () => "{" + (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(16).slice(2)+Date.now().toString(16)) + "}";
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const $ = id => document.getElementById(id);
+
+let store = {};
+try { store = JSON.parse(localStorage.getItem(STORE_KEY) || "{}"); } catch (e) { store = {}; }
+function blank(){ return {mode:"business", areas:[], locations:[], elevations:[], services:[], assets:[], events:[]}; }
+function fresh(key){ return key === "mine" ? blank() : JSON.parse(JSON.stringify(SAMPLES[key])); }
+let dsKey = store._last || "shop";
+let D = store[dsKey] || fresh(dsKey);
+function save(){ store[dsKey] = D; store._last = dsKey; try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); } catch (e) {} }
+const isBiz = () => D.mode === "business";
+
+// ---------- map ----------
+const svg = $("map"); let vb = {x:-1, y:-1, w:14, h:11}; let sel = null, hits = new Set(), drawMode = null;
+function bbox(pts){ let a=[1e9,1e9,-1e9,-1e9]; for (const [x,y] of pts){ a[0]=Math.min(a[0],x); a[1]=Math.min(a[1],y); a[2]=Math.max(a[2],x); a[3]=Math.max(a[3],y);} return a; }
+function centroid(pts){ const b=bbox(pts); return [(b[0]+b[2])/2,(b[1]+b[3])/2]; }
+function applyVB(){ svg.setAttribute("viewBox", `${vb.x} ${-(vb.y+vb.h)} ${vb.w} ${vb.h}`); }
+function fitTo(b, pad=0.3){ const r = svg.getBoundingClientRect(); const W = r.width||800, H = r.height||600;
+  const top = 46, bot = 50, side = 12; const aw = W - 2*side, ah = Math.max(80, H - top - bot);
+  const bw = b[2]-b[0]+2*pad, bh = b[3]-b[1]+2*pad; const sc = Math.min(aw/bw, ah/bh);
+  const w = W/sc, h = H/sc; const cx = (b[0]+b[2])/2, cy = (b[1]+b[3])/2 + ((bot-top)/2)/sc;
+  vb = {x: cx-w/2, y: cy-h/2, w, h}; applyVB(); draw(); }
+const P = pts => pts.map(([x,y]) => `${x},${-y}`).join(" ");
+
+function views(){
+  const v = [];
+  const lv = {}; D.areas.forEach(a => (lv[a.level||"1"] ||= []).push(...a.geom));
+  Object.keys(lv).sort().forEach(k => v.push({name: k==="1" ? "Plan (level 1)" : k==="M" ? "Mezzanine (level M)" : "Level " + k, b: bbox(lv[k])}));
+  const groups = {}; D.elevations.forEach(e => { const g = Math.floor(e.geom[0][0]/10); (groups[g] ||= []).push(e); });
+  Object.values(groups).forEach(g => { const ids = [...new Set(g.map(e => e.location_id))];
+    let name = ids.length===1 ? ids[0] : ids.reduce((a,b)=>{let i=0; while(i<a.length && a[i]===b[i]) i++; return a.slice(0,i);}).replace(/[-B0]+$/,"");
+    v.push({name: "Elevation: " + name, b: bbox(g.flatMap(e => e.geom))}); });
+  const walls = {}; D.services.filter(s => s.face==="Wall").forEach(s => (walls[s.wall_name||"wall"] ||= []).push(...s.geom));
+  Object.entries(walls).forEach(([k, pts]) => v.push({name: "Wall: " + k, b: bbox(pts).map((n,i)=> i===1? Math.min(n,0): i===3? Math.max(n,2.8): n)}));
+  if (!v.length) v.push({name:"Drawing grid", b:[0,0,12,9]});
+  return v;
+}
+function fillViews(){ const v = views(); $("views").innerHTML = v.map((x,i)=>`<option value="${i}">${esc(x.name)}</option>`).join(""); return v; }
+
+function draw(){
+  const z = vb.w / 14, fs = n => (n*z).toFixed(3);
+  let s = `<rect x="${vb.x}" y="${-(vb.y+vb.h)}" width="${vb.w}" height="${vb.h}" fill="var(--sheet)"/>`;
+  const step = vb.w > 60 ? 10 : 1, x0 = Math.floor(vb.x/step)*step, y0 = Math.floor(vb.y/step)*step;
+  for (let x = x0; x < vb.x+vb.w; x += step) s += `<line x1="${x}" y1="${-(vb.y+vb.h)}" x2="${x}" y2="${-vb.y}" stroke="var(--mapgrid)" stroke-width="${fs(0.02)}"/>`;
+  for (let y = y0; y < vb.y+vb.h; y += step) s += `<line x1="${vb.x}" y1="${-y}" x2="${vb.x+vb.w}" y2="${-y}" stroke="var(--mapgrid)" stroke-width="${fs(0.02)}"/>`;
+  for (const a of D.areas){ s += `<polygon points="${P(a.geom)}" fill="var(--room)" stroke="var(--wall)" stroke-width="${fs(0.03)}" data-k="area" data-id="${esc(a.area_id)}"/>`; }
+  for (const a of D.areas){ const b=bbox(a.geom); let [cx,cy]=centroid(a.geom); const txt=a.name||a.area_id;
+    const size = Math.min(0.28*z, (b[2]-b[0])*0.9/(txt.length*0.55));
+    const inLoc = (x,y) => D.locations.some(l => { const q=bbox(l.geom); return x>=q[0]-0.1&&x<=q[2]+0.1&&y>=q[1]-0.25&&y<=q[3]+0.25; });
+    if (inLoc(cx,cy)) { for (const ty of [b[3]-0.45, b[1]+0.45, cy+0.7, cy-0.7]) { if (!inLoc(cx,ty) && ty>b[1] && ty<b[3]) { cy=ty; break; } } }
+    s += `<text class="lbl" x="${cx}" y="${-cy}" font-size="${size.toFixed(3)}" text-anchor="middle" dominant-baseline="middle" fill="var(--label)">${esc(txt)}</text>`; }
+  for (const e of D.elevations){ const on = sel && sel.k==="cell" && sel.id===e.cell_id, hit = hits.has(e.cell_id);
+    s += `<polygon points="${P(e.geom)}" fill="${on||hit? "var(--item)" : "var(--cell)"}" stroke="var(--wall)" stroke-width="${fs(0.02)}" data-k="cell" data-id="${esc(e.cell_id)}"/>`;
+    const [cx,cy]=centroid(e.geom); s += `<text class="lbl" x="${cx}" y="${-cy}" font-size="${fs(0.17)}" text-anchor="middle" dominant-baseline="middle" fill="var(--label)">${esc(e.cell_id)}</text>`; }
+  for (const l of D.locations){ const on = sel && sel.k==="loc" && sel.id===l.location_id, hit = hits.has(l.location_id);
+    s += `<polygon points="${P(l.geom)}" fill="${on||hit? "var(--item)" : "var(--unit)"}" stroke="var(--wall)" stroke-width="${fs(0.02)}" data-k="loc" data-id="${esc(l.location_id)}"/>`; }
+  for (const l of D.locations){ const b=bbox(l.geom), [cx,cy]=centroid(l.geom), vert=(b[3]-b[1])>(b[2]-b[0])*1.5;
+    const on = (sel && sel.k==="loc" && sel.id===l.location_id) || hits.has(l.location_id);
+    s += `<text class="lbl" x="${cx}" y="${-cy}" font-size="${fs(0.16)}" text-anchor="middle" dominant-baseline="middle" fill="${on?"#1E2B3A":"var(--unit-text)"}" ${vert?`transform="rotate(-90 ${cx} ${-cy})"`:""}>${esc(l.location_id)}</text>`; }
+  for (const v of D.services){ const col = {Water:"#2b6cb0",Drainage:"#6b4f2a",Power:"#B03A2E",Data:"#6a4c93",Gas:"#c27c0e",Aircon:"#2f855a"}[v.type]||"#B03A2E";
+    s += `<polyline points="${P(v.geom)}" fill="none" stroke="${col}" stroke-width="${fs(0.06)}" ${v.confidence==="Low"?`stroke-dasharray="${fs(0.15)} ${fs(0.1)}"`:""}/>`;
+    const e=v.geom[v.geom.length-1]; s += `<text class="lbl" x="${e[0]+0.08}" y="${-e[1]}" font-size="${fs(0.17)}" fill="${col}">${esc(v.type)}${v.height_or_depth!=null?" "+v.height_or_depth+" m":""}</text>`; }
+  if (drag && drag.rect){ const r=drag.rect; s += `<rect x="${Math.min(r[0],r[2])}" y="${-Math.max(r[1],r[3])}" width="${Math.abs(r[2]-r[0])}" height="${Math.abs(r[3]-r[1])}" fill="rgba(232,163,61,.35)" stroke="var(--item)" stroke-width="${fs(0.03)}"/>`; }
+  svg.innerHTML = s;
+}
+
+// pan, zoom, click, draw
+let drag = null; const pts = new Map();
+function toMap(ev){ const r = svg.getBoundingClientRect(); return [vb.x + (ev.clientX-r.left)/r.width*vb.w, vb.y + vb.h - (ev.clientY-r.top)/r.height*vb.h]; }
+function zoomAt(f, cx, cy){ vb = {x: cx-(cx-vb.x)*f, y: cy-(cy-vb.y)*f, w: vb.w*f, h: vb.h*f}; applyVB(); draw(); }
+svg.addEventListener("wheel", ev => { ev.preventDefault(); const [x,y]=toMap(ev); zoomAt(ev.deltaY>0?1.15:1/1.15, x, y); }, {passive:false});
+svg.addEventListener("pointerdown", ev => { svg.setPointerCapture(ev.pointerId); pts.set(ev.pointerId, ev);
+  const m = toMap(ev); drag = {start:m, sx:ev.clientX, sy:ev.clientY, vb:{...vb}, moved:false, target:ev.target};
+  if (drawMode) drag.rect = [m[0],m[1],m[0],m[1]]; });
+svg.addEventListener("pointermove", ev => { if (!drag) return;
+  if (pts.size === 2 && pts.has(ev.pointerId)){ const [a,b] = [...pts.values()]; const d0 = Math.hypot(a.clientX-b.clientX, a.clientY-b.clientY);
+    pts.set(ev.pointerId, ev); const [c,d] = [...pts.values()]; const d1 = Math.hypot(c.clientX-d.clientX, c.clientY-d.clientY);
+    if (d0 > 0 && d1 > 0){ const mid = toMap({clientX:(c.clientX+d.clientX)/2, clientY:(c.clientY+d.clientY)/2}); zoomAt(d0/d1, mid[0], mid[1]); } drag.moved = true; return; }
+  pts.set(ev.pointerId, ev);
+  if (Math.hypot(ev.clientX-drag.sx, ev.clientY-drag.sy) > 4) drag.moved = true;
+  if (drawMode && drag.rect){ const m = toMap(ev); drag.rect[2]=m[0]; drag.rect[3]=m[1]; draw(); return; }
+  if (drag.moved){ const r = svg.getBoundingClientRect(); vb.x = drag.vb.x - (ev.clientX-drag.sx)/r.width*vb.w; vb.y = drag.vb.y + (ev.clientY-drag.sy)/r.height*vb.h; applyVB(); }
+});
+svg.addEventListener("pointerup", ev => { pts.delete(ev.pointerId); if (!drag) return; const d = drag; drag = null;
+  if (drawMode && d.rect){ const r = d.rect.map(v => Math.round(v*20)/20); if (Math.abs(r[2]-r[0])>0.1 && Math.abs(r[3]-r[1])>0.1) newShape(drawMode, r); draw(); return; }
+  if (!d.moved){ const t = d.target; if (t && t.dataset && t.dataset.k){ select(t.dataset.k, t.dataset.id); } else { sel=null; hits.clear(); draw(); showHome(); } } else draw(); });
+$("zin").onclick = () => zoomAt(1/1.4, vb.x+vb.w/2, vb.y+vb.h/2);
+$("zout").onclick = () => zoomAt(1.4, vb.x+vb.w/2, vb.y+vb.h/2);
+$("zfit").onclick = () => { const v = views(); fitTo(v[+$("views").value||0].b); };
+$("views").onchange = () => { const v = views(); fitTo(v[+$("views").value].b); };
+function setDraw(m){ drawMode = drawMode===m ? null : m; $("drawArea").classList.toggle("on", drawMode==="area"); $("drawLoc").classList.toggle("on", drawMode==="loc");
+  $("hint").classList.toggle("show", !!drawMode);
+  $("hint").textContent = drawMode ? `Drag on the map to draw a new ${drawMode==="area"?"area (room)":"location (cupboard, rack bay, shelf)"}. Corners snap to 5 cm. Click the button again to stop.` : defaultHint(); }
+$("drawArea").onclick = () => setDraw("area"); $("drawLoc").onclick = () => setDraw("loc");
+const defaultHint = () => "Tap a location to see what is inside. Drag to pan; scroll or pinch to zoom. Coordinates are metres on the space's own grid.";
+
+// ---------- panel ----------
+const panel = $("panel");
+const assetsIn = id => D.assets.filter(a => a.location_id === id);
+const loc = id => D.locations.find(l => l.location_id === id);
+const low = a => isBiz() && a.reorder_level > 0 && a.quantity != null && a.quantity <= a.reorder_level;
+function assetLi(a){ const tags = [];
+  if (a.shelf_no != null) tags.push(`<span class="tag">${isBiz() && String(a.location_id||"").startsWith("STK")?"L":"shelf "}${a.shelf_no}</span>`);
+  if (isBiz() && a.quantity != null) tags.push(`<span class="tag ${low(a)?"low":""}">qty ${a.quantity}${low(a)?" (low)":""}</span>`);
+  if (a.status && /loan|Lent/.test(a.status)) tags.push(`<span class="tag loan">${esc(a.status)}</span>`);
+  return `<li data-asset="${esc(a.asset_id)}"><span>${esc(a.name)}<br><span class="muted">${esc(a.location_id||"")}</span></span><span>${tags.join(" ")}</span></li>`; }
+function bindAssetClicks(){ panel.querySelectorAll("[data-asset]").forEach(li => li.onclick = () => showAsset(li.dataset.asset)); }
+function showHome(){
+  const n = D.assets.length;
+  panel.innerHTML = `<h2>${dsKey==="mine"?"My own premises":dsKey==="home"?"Four-room flat (home adaptation)":"Small shop"}</h2>
+  <div class="card"><div class="kv"><b>Model</b><span>${isBiz()?"Business (all fields)":"Home adaptation"}</span><b>Areas</b><span>${D.areas.length}</span>
+  <b>Locations</b><span>${D.locations.length}</span><b>Assets</b><span>${n}</span>${isBiz()?`<b>Events</b><span>${D.events.length}</span>`:""}</div>
+  ${dsKey==="mine"?`<form id="modeF"><label>Model for this project</label><select name="mode"><option value="business" ${isBiz()?"selected":""}>Business (all fields)</option><option value="home" ${!isBiz()?"selected":""}>Home adaptation (core fields)</option></select></form>`:""}</div>
+  <p class="muted">Tap a location on the map to open it. Use the search box to find an asset. ${dsKey==="mine"?"Start with <b>+ Area</b> to draw your rooms, then <b>+ Location</b> for each cupboard or rack. Changes are kept in this browser; use Save / Load to keep a copy.":"Changes you make are kept in this browser. Choose \"My own premises\" to map your own business or home."}</p>
+  <div class="btns"><button id="resetDs" class="danger">${dsKey==="mine"?"Clear my space":"Reset sample"}</button></div>`;
+  if ($("modeF")) $("modeF").mode.onchange = e => { D.mode = e.target.value; save(); showHome(); };
+  $("resetDs").onclick = () => { if (confirmBox(dsKey==="mine"?"Clear everything in My own premises?":"Put the sample back to its original data?")){ D = fresh(dsKey); save(); start(); } };
+}
+function confirmBox(msg){ return window.confirm(msg); }
+function select(k, id){
+  sel = {k, id}; hits.clear(); draw();
+  if (k === "loc") showLocation(id); else if (k === "cell") showCell(id); else if (k === "area") showArea(id);
+}
+function showArea(id){ const a = D.areas.find(x => x.area_id === id); if (!a) return;
+  const ls = D.locations.filter(l => l.area_id === id);
+  panel.innerHTML = `<h2>Area ${esc(a.area_id)}</h2><div class="card"><form id="af"><label>Area ID</label><input name="area_id" value="${esc(a.area_id)}">
+  <label>Name</label><input name="name" value="${esc(a.name)}"><div class="row"><div><label>Level</label><input name="level" value="${esc(a.level||"1")}"></div>${isBiz()?`<div><label>Site</label><input name="site" value="${esc(a.site||"")}"></div>`:""}</div>
+  <div class="btns"><button class="primary" type="submit">Save</button><button type="button" id="delA" class="danger">Delete area</button></div></form></div>
+  <h3>Locations in this area (${ls.length})</h3><ul class="list">${ls.map(l=>`<li data-loc="${esc(l.location_id)}"><span>${esc(l.location_id)}</span><span class="muted">${esc(l.name||"")}</span></li>`).join("")||'<li class="muted">None yet. Use + Location to draw one.</li>'}</ul>`;
+  panel.querySelectorAll("[data-loc]").forEach(li => li.onclick = () => select("loc", li.dataset.loc));
+  $("af").onsubmit = e => { e.preventDefault(); const f = e.target; const old = a.area_id; a.area_id = f.area_id.value.trim()||old; a.name = f.name.value; a.level = f.level.value||"1"; if (f.site) a.site = f.site.value;
+    D.locations.forEach(l => { if (l.area_id === old) l.area_id = a.area_id; }); save(); fillViews(); select("area", a.area_id); };
+  $("delA").onclick = () => { if (confirmBox("Delete this area? Its locations stay.")){ D.areas = D.areas.filter(x => x !== a); save(); sel=null; draw(); showHome(); } };
+}
+function locTypeOpts(v){ return LOCTYPES[D.mode].map(([c,n]) => `<option value="${c}" ${c===v?"selected":""}>${c}  ${n}</option>`).join(""); }
+function showLocation(id){ const l = loc(id); if (!l) return;
+  const list = assetsIn(id).sort((a,b) => (a.shelf_no||0)-(b.shelf_no||0));
+  const cells = D.elevations.filter(e => e.location_id === id);
+  panel.innerHTML = `<h2>Location ${esc(l.location_id)}</h2>
+  <div class="card"><div class="kv"><b>Name</b><span>${esc(l.name||"")}</span><b>Area</b><span>${esc(l.area_id||"")}</span><b>Type</b><span>${esc((LOCTYPES[D.mode].find(t=>t[0]===l.type)||[l.type||"",""]).join("  "))}</span><b>Level</b><span>${esc(l.level||"1")}</span></div>
+  ${cells.length?`<p class="muted">This location has an elevation sheet. <a href="#" id="goElev">Show its front view</a>.</p>`:""}
+  <div class="btns"><button id="addA" class="primary">+ Add asset here</button><button id="editL">Edit location</button></div></div>
+  <h3>Contents (${list.length})</h3><ul class="list">${list.map(assetLi).join("")||'<li class="muted">Nothing recorded here yet.</li>'}</ul>`;
+  bindAssetClicks();
+  $("addA").onclick = () => editAsset(null, {location_id: id});
+  $("editL").onclick = () => editLocation(l);
+  if ($("goElev")) $("goElev").onclick = e => { e.preventDefault(); fitTo(bbox(cells.flatMap(c => c.geom))); };
+}
+function editLocation(l){
+  panel.innerHTML = `<h2>Edit location</h2><div class="card"><form id="lf"><label>Location ID (as on its sticker)</label><input name="location_id" required value="${esc(l.location_id)}">
+  <label>Name</label><input name="name" value="${esc(l.name||"")}"><div class="row"><div><label>Area</label><select name="area_id">${D.areas.map(a=>`<option ${a.area_id===l.area_id?"selected":""}>${esc(a.area_id)}</option>`).join("")}</select></div>
+  <div><label>Type</label><select name="type">${locTypeOpts(l.type)}</select></div></div><label>Level</label><input name="level" value="${esc(l.level||"1")}">
+  <div class="btns"><button class="primary">Save</button><button type="button" id="cancel">Cancel</button><button type="button" id="delL" class="danger">Delete location</button></div></form></div>`;
+  $("lf").onsubmit = e => { e.preventDefault(); const f = e.target; const old = l.location_id; const nid = f.location_id.value.trim();
+    if (nid !== old && loc(nid)) { alert("That ID is already used. IDs must be unique."); return; }
+    l.location_id = nid; l.name = f.name.value; l.area_id = f.area_id.value; l.type = f.type.value; l.level = f.level.value || "1";
+    D.assets.forEach(a => { if (a.location_id === old) a.location_id = nid; }); D.elevations.forEach(c => { if (c.location_id === old) c.location_id = nid; });
+    save(); select("loc", nid); };
+  $("cancel").onclick = () => select("loc", l.location_id);
+  $("delL").onclick = () => { const n = assetsIn(l.location_id).length; if (confirmBox(`Delete ${l.location_id}?${n?` Its ${n} assets stay in the list without a location.`:""}`)){ D.locations = D.locations.filter(x => x !== l); save(); sel=null; draw(); showHome(); } };
+}
+function showCell(id){ const c = D.elevations.find(e => e.cell_id === id); if (!c) return;
+  const list = D.assets.filter(a => a.cell_id === id);
+  panel.innerHTML = `<h2>Shelf ${esc(id)}</h2><div class="card"><div class="kv"><b>Location</b><span><a href="#" id="goLoc">${esc(c.location_id)}</a></span><b>Shelf or level</b><span>${c.shelf_no ?? ""}</span></div>
+  <div class="btns"><button id="addA" class="primary">+ Add asset on this shelf</button></div></div>
+  <h3>Shelf contents (${list.length})</h3><ul class="list">${list.map(assetLi).join("")||'<li class="muted">Nothing recorded on this shelf.</li>'}</ul>`;
+  bindAssetClicks();
+  $("goLoc").onclick = e => { e.preventDefault(); const l = loc(c.location_id); if (l){ fitTo(views()[0].b); select("loc", l.location_id); } };
+  $("addA").onclick = () => editAsset(null, {location_id: c.location_id, cell_id: c.cell_id, shelf_no: c.shelf_no});
+}
+function showAsset(aid){ const a = D.assets.find(x => x.asset_id === aid); if (!a) return;
+  if (a.location_id && loc(a.location_id)) { sel = {k:"loc", id:a.location_id}; draw(); }
+  const evs = D.events.filter(e => e.asset_id === aid).sort((x,y) => (x.event_date||"").localeCompare(y.event_date||""));
+  const row = (k,v) => v==null||v===""?"":`<b>${k}</b><span>${esc(v)}</span>`;
+  panel.innerHTML = `<h2>${esc(a.name)}</h2><div class="card"><div class="kv">${row("Location", a.location_id)}${row("Shelf / level", a.shelf_no)}${row("Height band", a.height_band)}${row("Category", a.category)}
+  ${isBiz()?row("Quantity", a.quantity!=null?`${a.quantity} ${a.unit||""}`:null)+row("Reorder level", a.reorder_level)+row("Code", a.barcode)+row("Value", a.value)+row("Supplier", a.supplier)+row("Expiry", a.expiry_date):""}
+  ${row("Status", a.status)}${row("Added", a.date_added)}${row("Notes", a.notes)}</div>
+  ${low(a)?'<p class="tag low">At or below reorder level</p>':""}
+  <div class="btns"><button id="editA" class="primary">Edit</button>${a.location_id?`<button id="goL">Show location</button>`:""}</div></div>
+  ${isBiz()?`<h3>History (${evs.length})</h3>${evs.map(e=>`<div class="ev"><b>${esc(e.event_type)}</b> ${esc(e.event_date||"")}${e.person?" &middot; "+esc(e.person):""}${e.quantity!=null?" &middot; qty "+e.quantity:""}${e.due_date?" &middot; due "+esc(e.due_date):""}<br><span class="muted">${esc(e.notes||"")}</span></div>`).join("")||'<p class="muted">No events yet.</p>'}
+  <div class="card"><form id="evf"><b>Add an event</b><div class="row"><div><label>Type</label><select name="event_type">${EVTYPES.map(t=>`<option>${t}</option>`).join("")}</select></div><div><label>Date</label><input type="date" name="event_date" value="${today()}"></div></div>
+  <div class="row"><div><label>Person or group</label><input name="person"></div><div><label>Due date</label><input type="date" name="due_date"></div></div>
+  <div class="row"><div><label>Quantity</label><input type="number" name="quantity" min="0"></div><div><label>Notes</label><input name="notes"></div></div>
+  <div class="btns"><button class="primary">Add event</button></div><p class="muted">Checked out sets the status to On loan; Returned sets it to In store; Received adds the quantity.</p></form></div>`:""}`;
+  $("editA").onclick = () => editAsset(a);
+  if ($("goL")) $("goL").onclick = () => select("loc", a.location_id);
+  if ($("evf")) $("evf").onsubmit = e => { e.preventDefault(); const f = e.target;
+    const ev = {event_id: uid(), asset_id: aid, event_type: f.event_type.value, event_date: f.event_date.value || today(), person: f.person.value || null,
+      due_date: f.due_date.value || null, quantity: f.quantity.value === "" ? null : +f.quantity.value, notes: f.notes.value || null};
+    D.events.push(ev);
+    if (ev.event_type === "Checked out") a.status = "On loan";
+    if (ev.event_type === "Returned") a.status = "In store";
+    if (ev.event_type === "Disposed") a.status = "Disposed";
+    if (ev.event_type === "Received" && ev.quantity != null) a.quantity = (a.quantity || 0) + ev.quantity;
+    if (ev.event_type === "Counted" && ev.quantity != null) a.quantity = ev.quantity;
+    save(); showAsset(aid); };
+}
+function opts(list, v){ return `<option value=""></option>` + list.map(x => `<option ${x===v?"selected":""}>${esc(x)}</option>`).join(""); }
+function editAsset(a, preset = {}){
+  const isNew = !a; a = a || {asset_id: uid(), date_added: today(), status: STATUS[D.mode][0], ...preset};
+  const cellsFor = id => D.elevations.filter(c => c.location_id === id);
+  panel.innerHTML = `<h2>${isNew?"Add asset":"Edit asset"}</h2><div class="card"><form id="xf"><label>Name</label><input name="name" required value="${esc(a.name||"")}">
+  <label>Category</label><select name="category">${opts(CATS[D.mode], a.category)}</select>
+  <label>Location</label><select name="location_id" required>${D.locations.map(l=>`<option value="${esc(l.location_id)}" ${l.location_id===a.location_id?"selected":""}>${esc(l.location_id)} ${esc(l.name||"")}</option>`).join("")}</select>
+  <div class="row"><div><label>${isBiz()?"Shelf / level":"Shelf (from bottom)"}</label><input type="number" min="1" name="shelf_no" value="${a.shelf_no??""}"></div><div><label>Height band</label><select name="height_band">${opts(BANDS, a.height_band)}</select></div></div>
+  <label>Shelf space on elevation sheet (optional)</label><select name="cell_id" id="cellSel"></select>
+  ${isBiz()?`<div class="row"><div><label>Quantity</label><input type="number" min="0" name="quantity" value="${a.quantity??""}"></div><div><label>Unit</label><select name="unit">${opts(UNITS, a.unit)}</select></div><div><label>Reorder level</label><input type="number" min="0" name="reorder_level" value="${a.reorder_level??""}"></div></div>
+  <div class="row"><div><label>Barcode or tag</label><input name="barcode" value="${esc(a.barcode||"")}"></div><div><label>Value</label><input type="number" step="0.01" min="0" name="value" value="${a.value??""}"></div></div>
+  <div class="row"><div><label>Supplier</label><input name="supplier" value="${esc(a.supplier||"")}"></div><div><label>Expiry date</label><input type="date" name="expiry_date" value="${esc(a.expiry_date||"")}"></div></div>`:""}
+  <label>Status</label><select name="status">${opts(STATUS[D.mode], a.status)}</select>
+  <label>Notes</label><textarea name="notes" rows="2">${esc(a.notes||"")}</textarea>
+  <div class="btns"><button class="primary">Save</button><button type="button" id="cancel">Cancel</button>${isNew?"":`<button type="button" id="delX" class="danger">Delete</button>`}</div></form></div>`;
+  const f = $("xf");
+  const fillCells = () => { const cs = cellsFor(f.location_id.value); $("cellSel").innerHTML = `<option value=""></option>` + cs.map(c => `<option ${c.cell_id===a.cell_id?"selected":""}>${esc(c.cell_id)}</option>`).join(""); $("cellSel").disabled = !cs.length; };
+  fillCells(); f.location_id.onchange = fillCells;
+  f.cell_id.onchange = () => { const c = D.elevations.find(x => x.cell_id === f.cell_id.value); if (c && c.shelf_no) f.shelf_no.value = c.shelf_no; };
+  f.onsubmit = e => { e.preventDefault();
+    const num = n => f[n] && f[n].value !== "" ? +f[n].value : null, str = n => f[n] && f[n].value !== "" ? f[n].value : null;
+    Object.assign(a, {name: f.name.value.trim(), category: str("category"), location_id: f.location_id.value, shelf_no: num("shelf_no"), height_band: str("height_band"), cell_id: str("cell_id"), status: str("status"), notes: str("notes")});
+    if (isBiz()) Object.assign(a, {quantity: num("quantity"), unit: str("unit"), reorder_level: num("reorder_level"), barcode: str("barcode"), value: num("value"), supplier: str("supplier"), expiry_date: str("expiry_date")});
+    if (isNew) D.assets.push(a); save(); showAsset(a.asset_id); };
+  $("cancel").onclick = () => isNew ? select("loc", preset.location_id) : showAsset(a.asset_id);
+  if ($("delX")) $("delX").onclick = () => { if (confirmBox(isBiz()?"Delete this asset and its history? (In a business, it is usually better to add a Disposed event.)":"Delete this asset?")){ D.assets = D.assets.filter(x => x !== a); D.events = D.events.filter(x => x.asset_id !== a.asset_id); save(); select("loc", a.location_id); } };
+}
+function newShape(kind, r){
+  const geom = [[Math.min(r[0],r[2]),Math.min(r[1],r[3])],[Math.max(r[0],r[2]),Math.min(r[1],r[3])],[Math.max(r[0],r[2]),Math.max(r[1],r[3])],[Math.min(r[0],r[2]),Math.max(r[1],r[3])]];
+  const [cx, cy] = centroid(geom);
+  const inArea = D.areas.find(a => { const b = bbox(a.geom); return cx>=b[0]&&cx<=b[2]&&cy>=b[1]&&cy<=b[3]; });
+  const w = (geom[1][0]-geom[0][0]).toFixed(2), h = (geom[2][1]-geom[1][1]).toFixed(2);
+  if (kind === "area"){
+    panel.innerHTML = `<h2>New area</h2><p class="muted">${w} m &times; ${h} m</p><div class="card"><form id="nf"><label>Area code (e.g. BR1, KIT, STK)</label><input name="id" required><label>Name</label><input name="name"><label>Level</label><input name="level" value="1">
+    <div class="btns"><button class="primary">Add area</button><button type="button" id="cancel">Cancel</button></div></form></div>`;
+    $("nf").onsubmit = e => { e.preventDefault(); const f = e.target; if (D.areas.some(a => a.area_id === f.id.value.trim())) { alert("That area code is already used."); return; }
+      D.areas.push({area_id: f.id.value.trim(), name: f.name.value || f.id.value.trim(), level: f.level.value || "1", geom}); save(); fillViews(); draw(); select("area", f.id.value.trim()); };
+  } else {
+    const pre = inArea ? inArea.area_id + "-" : "";
+    panel.innerHTML = `<h2>New location</h2><p class="muted">${w} m &times; ${h} m${inArea?` in ${esc(inArea.area_id)}`:" (not inside an area)"}</p><div class="card"><form id="nf">
+    <label>Location ID (e.g. ${isBiz()?"STK-A2-B03":"BR1-W02"})</label><input name="id" required value="${esc(pre)}"><label>Name</label><input name="name">
+    <div class="row"><div><label>Type</label><select name="type">${locTypeOpts("")}</select></div><div><label>Area</label><select name="area_id">${D.areas.map(a=>`<option ${inArea&&a===inArea?"selected":""}>${esc(a.area_id)}</option>`).join("")}</select></div></div>
+    <div class="btns"><button class="primary">Add location</button><button type="button" id="cancel">Cancel</button></div></form></div>`;
+    $("nf").onsubmit = e => { e.preventDefault(); const f = e.target; const id = f.id.value.trim(); if (loc(id)) { alert("That ID is already used. IDs must be unique."); return; }
+      D.locations.push({location_id: id, name: f.name.value, type: f.type.value, area_id: f.area_id.value, level: (inArea && inArea.level) || "1", geom}); save(); draw(); select("loc", id); };
+  }
+  $("cancel").onclick = () => showHome();
+}
+
+// ---------- search ----------
+$("search").addEventListener("input", () => { const q = $("search").value.trim().toLowerCase(); hits.clear();
+  if (!q){ draw(); showHome(); return; }
+  const A = D.assets.filter(a => [a.name, a.notes, a.barcode, a.category, a.location_id].some(v => String(v||"").toLowerCase().includes(q)));
+  const L = D.locations.filter(l => [l.location_id, l.name].some(v => String(v||"").toLowerCase().includes(q)));
+  A.forEach(a => { if (a.location_id) hits.add(a.location_id); if (a.cell_id) hits.add(a.cell_id); }); L.forEach(l => hits.add(l.location_id)); sel = null; draw();
+  panel.innerHTML = `<h2>Search: "${esc(q)}"</h2><h3>Assets (${A.length})</h3><ul class="list">${A.map(assetLi).join("")||'<li class="muted">No assets found. Try part of a word, or a category.</li>'}</ul>
+  <h3>Locations (${L.length})</h3><ul class="list">${L.map(l=>`<li data-loc="${esc(l.location_id)}"><span>${esc(l.location_id)}</span><span class="muted">${esc(l.name||"")}</span></li>`).join("")||'<li class="muted">None</li>'}</ul>
+  <p class="muted">Matching locations are highlighted on the map.</p>`;
+  bindAssetClicks(); panel.querySelectorAll("[data-loc]").forEach(li => li.onclick = () => select("loc", li.dataset.loc)); });
+
+// ---------- reports ----------
+$("btnReports").onclick = () => {
+  const t = today(), in30 = new Date(Date.now()+30*864e5).toISOString().slice(0,10);
+  const latest = id => D.events.filter(e => e.asset_id === id).sort((x,y) => (x.event_date||"").localeCompare(y.event_date||"")).pop();
+  const lowA = D.assets.filter(low);
+  const loanA = D.assets.filter(a => /On loan|Lent out/.test(a.status||""));
+  const overdue = loanA.filter(a => { const e = latest(a.asset_id); return e && e.event_type === "Checked out" && e.due_date && e.due_date < t; });
+  const expiring = D.assets.filter(a => a.expiry_date && a.expiry_date <= in30);
+  const inspDue = D.assets.filter(a => { const e = D.events.filter(x => x.asset_id === a.asset_id && x.event_type === "Inspected").sort((x,y)=>(x.event_date||"").localeCompare(y.event_date||"")).pop(); return e && e.due_date && e.due_date <= in30; });
+  const unplaced = D.assets.filter(a => !a.location_id || !loc(a.location_id));
+  const block = (title, filt, list, empty) => `<h3>${title} (${list.length})</h3><p class="muted">${filt}</p><ul class="list">${list.map(assetLi).join("")||`<li class="muted">${empty}</li>`}</ul>`;
+  hits.clear(); [...lowA, ...overdue].forEach(a => a.location_id && hits.add(a.location_id)); sel = null; draw();
+  panel.innerHTML = `<h2>Reports</h2>` +
+    (isBiz() ? block("Low stock", '"quantity" &lt;= "reorder_level"', lowA, "Nothing is low.") + block("On loan", '"status" = \'On loan\'', loanA, "Nothing is on loan.") +
+      block("Overdue loans", "Latest event is Checked out and its due date has passed", overdue, "No overdue loans.") +
+      block("Inspections due within 30 days", "Latest Inspected event with a due date in the next 30 days", inspDue, "None due.") +
+      block("Expiring within 30 days", '"expiry_date" &lt;= now() + 30 days', expiring, "Nothing expiring.")
+    : block("Lent out", '"status" = \'Lent out\'', loanA, "Nothing is lent out.")) +
+    block("Assets with no valid location", "Data quality check", unplaced, "All assets have a location.");
+  bindAssetClicks();
+};
+
+// ---------- save / load ----------
+function download(name, text, type){ const b = new Blob([text], {type}); const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); }
+function csvCell(v){ v = v == null ? "" : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+$("btnFile").onclick = () => {
+  panel.innerHTML = `<h2>Save and load</h2><div class="card"><p>Your changes are kept automatically in this browser. To keep a copy, move it to another device, or open it in QGIS, download it here.</p>
+  <div class="btns"><button id="exJson" class="primary">Download project (.json)</button><button id="exCsv">Assets as spreadsheet (.csv)</button><button id="exGeo">Areas and locations for QGIS (.geojson)</button></div>
+  <label class="muted" style="display:block;margin-top:12px">Open a project file saved earlier (.json)</label><input type="file" id="imJson" accept=".json,application/json"></div>
+  <p class="muted">The .csv file uses the same column names as the Assets table in the book, so it can be imported into QGIS (Chapter 5). The .geojson file uses the space's own grid in metres; QGIS can open it directly.</p>`;
+  const name = dsKey === "mine" ? "my_microgis" : dsKey === "home" ? "home_sample" : "shop_sample";
+  $("exJson").onclick = () => download(name + ".json", JSON.stringify(D, null, 1), "application/json");
+  $("exCsv").onclick = () => { const cols = ["asset_id","name","category","location_id","cell_id","shelf_no","height_band","date_added","notes","quantity","unit","reorder_level","barcode","value","owner","status","expiry_date","supplier"];
+    download(name + "_assets.csv", [cols.join(",")].concat(D.assets.map(a => cols.map(c => csvCell(a[c])).join(","))).join("\n"), "text/csv"); };
+  $("exGeo").onclick = () => { const feat = (props, g) => ({type:"Feature", properties: props, geometry: {type:"Polygon", coordinates:[[...g, g[0]]]}});
+    const fc = {type:"FeatureCollection", features: D.areas.map(a => feat({layer:"areas", area_id:a.area_id, name:a.name, level:a.level}, a.geom)).concat(D.locations.map(l => feat({layer:"locations", location_id:l.location_id, area_id:l.area_id, name:l.name, type:l.type, level:l.level}, l.geom)))};
+    download(name + ".geojson", JSON.stringify(fc), "application/geo+json"); };
+  $("imJson").onchange = e => { const file = e.target.files[0]; if (!file) return; const r = new FileReader();
+    r.onload = () => { try { const d = JSON.parse(r.result); if (!d.locations || !d.assets) throw 0;
+      ["areas","locations","elevations","services","assets","events"].forEach(k => d[k] = d[k] || []); d.mode = d.mode || "home";
+      dsKey = "mine"; $("dataset").value = "mine"; D = d; save(); start(); } catch (err) { alert("That file is not a Micro-GIS Explorer project."); } };
+    r.readAsText(file); };
+};
+$("btnHelp").onclick = () => { panel.innerHTML = `<h2>Help</h2><div class="card">
+<p><b>What this is.</b> A small, browser-based micro-GIS that follows the method in the book: <i>areas</i> (rooms) contain <i>locations</i> (cupboards, rack bays), which hold <i>assets</i>, and assets have <i>events</i>. The home sample shows the same model with the optional fields switched off.</p>
+<p><b>Find something.</b> Type in the search box. Matching locations turn orange on the map.</p>
+<p><b>Look inside a location.</b> Tap it. Its contents are listed, lowest shelf first. Locations with an elevation sheet can show their front view.</p>
+<p><b>Map your own premises.</b> Choose "My own premises", press <b>+ Area</b> and drag a rectangle for each room, then <b>+ Location</b> for each cupboard, shelf or rack bay. Add assets from each location.</p>
+<p><b>Views.</b> The list at the top right jumps to the plan, upper levels, elevation sheets and wall sheets.</p>
+<p><b>Your data.</b> Everything stays in this browser on this device. Use <b>Save / Load</b> to download a copy. Clearing the browser's site data removes it.</p>
+<p><b>Online and offline.</b> The same app works from the companion website or from the offline version saved on your own computer, with no internet connection.</p>
+<p class="muted">For full work with photos, forms, phones and teams, use QGIS and QField as described in the book. The QGIS templates are on the <a href="index.html">companion page</a>.</p></div>`; };
+
+// ---------- start ----------
+document.querySelectorAll("nav.rail [data-ds]").forEach(b => b.onclick = () => { if (b.dataset.ds === dsKey) { sel = null; hits.clear(); draw(); showHome(); return; } $("dataset").value = b.dataset.ds; $("dataset").onchange(); });
+function markRail(){ document.querySelectorAll("nav.rail [data-ds]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.ds === dsKey))); }
+const root = document.documentElement;
+try { const th = localStorage.getItem("microgis-theme"); if (th) root.setAttribute("data-theme", th); } catch (e) {}
+$("themeBtn").addEventListener("click", () => { const dark = root.getAttribute("data-theme") ? root.getAttribute("data-theme") === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  const next = dark ? "light" : "dark"; root.setAttribute("data-theme", next); try { localStorage.setItem("microgis-theme", next); } catch (e) {} draw(); });
+$("dataset").onchange = () => { save(); dsKey = $("dataset").value; D = store[dsKey] || fresh(dsKey); save(); start(); };
+function start(){ $("dataset").value = dsKey; markRail(); sel = null; hits.clear(); $("search").value = ""; drawMode = null; setDraw(null);
+  const v = fillViews(); $("hint").textContent = defaultHint(); requestAnimationFrame(() => fitTo(v[0].b)); showHome(); }
+window.addEventListener("resize", () => { applyVB(); draw(); });
+start();
+</script>
+</body>
+</html>
